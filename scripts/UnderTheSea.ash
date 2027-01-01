@@ -4832,8 +4832,7 @@ string DropsItems;
         return can_adventure(reef) ? reef : trench;
     }
 
-    // Stage 1 of the guide's pearl zones, between the Corral's two stages: the Marinara Trench until the
-    // comb jelly drops, Madness Reef for the Economist's pristine scales, and expert lasso training.
+    // Hunt a comb jelly only while also working toward the Trench pearl.
     void pearlStage1() {
         if (!guideRoute() || get_property("seahorseName") != "")
             return;
@@ -4851,11 +4850,20 @@ string DropsItems;
         }
         int passes;
         int scaleTurns;
+        boolean jellyNotice;
         string last;
         while (true) {
             guideOceanRum();
             string trainer = lassoTrainerGear();
+            boolean claimed = get_property(pearlClaimed[trench]) == "true";
             boolean jelly = combJellyWanted() && can_adventure(trench);
+            if (jelly && (claimed || guidePearlTurns[trench] >= 40)) {
+                if (!jellyNotice)
+                    step((claimed ? "Trench pearl already claimed." : "Reached 40 Trench visits.")
+                        + " Skipping further comb jelly farming.");
+                jellyNotice = true;
+                jelly = false;
+            }
             boolean lasso = trainer != "" && to_int(get_property("lassoTrainingCount")) < 20
                 && item_amount($item[sea lasso]) > 1;
             boolean scales = pristineScalesNeeded() > 0 && economistCanTrade() && can_adventure(reef) && scaleTurns < 60
@@ -4874,6 +4882,9 @@ string DropsItems;
                 jelly = false;
                 lasso = false;
             }
+            // Lasso training takes priority over the optional underwear, but never over the outfit.
+            if (lasso && available_amount($item[pristine fish scale]) >= outfitPristineCost())
+                scales = false;
             location zone = pearlStage1Zone(jelly, scales);
             if (!can_adventure(zone)) {
                 print("Neither " + trench + " nor " + reef + " is open, so pearl zones stage 1 stops here.", "red");
@@ -4897,8 +4908,7 @@ string DropsItems;
             if (why != last)
                 print("Pearl zones stage 1: " + why, "blue");
             last = why;
-            if (!jelly && !scales)
-                guidePearlTurns[zone] += 1;
+            guidePearlTurns[zone] += 1;
             if (sneak)
                 guideEconomistGear(zone);
             else
