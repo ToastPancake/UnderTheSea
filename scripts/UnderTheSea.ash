@@ -363,7 +363,9 @@ string DropsItems;
             dreadSeedCheck();
         if (get_property("autumnatonQuestLocation") == "" && item_amount($item[autumn-aton]) > 0)
             useAutumnaton();
-        if (to_int(get_property("_universeCalculated")) < min(2, to_int(get_property("skillLevel144"))) && (reverse_numberology() contains 69))
+        if (have_skill($skill[Calculate the Universe])
+            && to_int(get_property("_universeCalculated")) < min(2, to_int(get_property("skillLevel144")))
+            && (reverse_numberology() contains 69))
             cli_execute("numberology 69");
         if (to_int(get_property("trainsetPosition")) >= to_int(get_property("lastTrainsetConfiguration")) + 42) {
             visit_url("campground.php?action=workshed");
