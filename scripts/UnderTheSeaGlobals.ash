@@ -1182,10 +1182,10 @@ import <seedfinder/seedfinder.ash>;
     // Defined with the fish scale helpers.
     boolean scimitarRetired();
 
-    // A retired cozy scimitar comes out of whichever hand holds it.
+    // Remove the scimitar before maximizing so it cannot stay equipped on a tie.
     void scimitarAway() {
         item scimitar = $item[cozy scimitar];
-        if (!have_equipped(scimitar) || !scimitarRetired())
+        if (!have_equipped(scimitar))
             return;
         foreach sl in $slots[weapon, off-hand]
             if (equipped_item(sl) == scimitar && !equip(sl, $item[none]))
@@ -1273,8 +1273,9 @@ import <seedfinder/seedfinder.ash>;
             else
                 maximizerInput += ", equip " + equipmentSelection[slo];
         }
-        // A retired cozy scimitar stays whole for the next run. Taken off first, the maximizer can't keep it on a tie.
-        if (scimitarRetired()) {
+        // Only an explicit weapon selection can spend a scimitar use on the guide route.
+        if (guideRoute() && available_amount($item[cozy scimitar]) > 0
+            && !slotsHold(equipmentSelection, $item[cozy scimitar])) {
             maximizerInput += ", -equip cozy scimitar";
             scimitarAway();
         }
@@ -3543,10 +3544,12 @@ void economistFallback() {
     }
 }
 
-// Scales still to farm: ten rough per missing pristine, traded at Madness Reef, plus the dull shortfall.
+// Spare dull scales count toward pristine trades only after reserving the underwear's 25.
 int scalesNeeded() {
-    return max(0, 10 * pristineScalesNeeded() - available_amount($item[rough fish scale]))
-        + dullScalesNeeded();
+    int reserve = available_amount($item[scale-mail underwear]) > 0 ? 0 : 25;
+    int spare = max(0, available_amount($item[dull fish scale]) - reserve);
+    int rough = available_amount($item[rough fish scale]) + floor(spare / 10.0);
+    return max(0, 10 * pristineScalesNeeded() - rough) + dullScalesNeeded();
 }
 
 // Dull scales past the 25 for the scale-mail underwear and the ten a rough scale the missing pristine ones take.
@@ -3621,6 +3624,21 @@ void reportScaleStatus() {
         print("Cozy scimitar combats — " + get_property("cozyCounter6332") + "/45 recommended.", "blue");
 }
 
+// These counters cover UTS casts only. Keep them through script restarts and rollover.
+void syncScaleCasts() {
+    if (get_property("uts_scaleCastAscension") == to_string(my_ascensions()))
+        return;
+    set_property("uts_scaleCastAscension", my_ascensions());
+    set_property("uts_harpoonCasts", 0);
+    set_property("uts_leviatugaCasts", 0);
+}
+
+void recordScaleCast(skill sk) {
+    syncScaleCasts();
+    string prop = sk == $skill[Harpoon!] ? "uts_harpoonCasts" : "uts_leviatugaCasts";
+    set_property(prop, to_int(get_property(prop)) + 1);
+}
+
 // Guide route: true once the cozy scimitar is set aside. mafia's cozyCounter6332 counts its combats this ascension.
 boolean scimitarRetired() {
     if (!guideRoute() || available_amount($item[cozy scimitar]) == 0)
@@ -3630,6 +3648,10 @@ boolean scimitarRetired() {
         return false;
     if (to_int(get_property("uts_scimitarRetired")) != my_ascensions()) {
         set_property("uts_scimitarRetired", my_ascensions());
+        syncScaleCasts();
+        print("UTS scimitar casts — Harpoon! " + get_property("uts_harpoonCasts")
+            + ", Summon Leviatuga " + get_property("uts_leviatugaCasts") + ".", "blue");
+        reportScaleStatus();
         print("Setting the cozy scimitar aside after " + uses + " combats"
             + (scalesNeeded() == 0 ? " with the fish scales in" : "") + ", so it stays whole for the next run.", "blue");
     }
@@ -3641,10 +3663,17 @@ boolean corralLassoPhase() {
     return get_property("seahorseName") == "" && doneWithSeaCow() && !doneWithCowboy();
 }
 
+boolean seaCowFreeKillLeft();
+
 // False where the zone logic must act first or the guide skips the scale casts.
 boolean scaleFight(location loc, monster mob) {
-    if (loc == $location[The Coral Corral])
+    if (loc == $location[The Coral Corral]) {
+        if (get_property("seahorseName") != "")
+            return false;
+        if (!doneWithSeaCow())
+            return mob == $monster[sea cow] || (mob == $monster[none] && !seaCowFreeKillLeft());
         return corralLassoPhase() && (mob == $monster[none] || mob == $monster[sea cowboy]);
+    }
     if ($locations[Mer-kin Colosseum, Mer-kin Temple, Mer-kin Temple (Right Door),
         Mer-kin Temple (Left Door), Mer-kin Temple (Center Door)] contains loc)
         return false;

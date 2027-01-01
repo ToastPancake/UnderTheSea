@@ -47,14 +47,17 @@ void harpoonScales() {
         || !scaleFight(my_location(), last_monster()) || scalesNeeded() == 0)
         return;
     foreach sk in $skills[Harpoon!, Summon Leviatuga] {
-        if (current_round() < 1 || !have_skill(sk)
-            || contains_text(get_property("_lastCombatActions"), "sk" + to_int(sk) + ";"))
+        string action = "sk" + to_int(sk) + ";";
+        if (current_round() < 1 || scalesNeeded() == 0 || !have_skill(sk)
+            || contains_text(get_property("_lastCombatActions"), action))
             continue;
         if (sk == $skill[Summon Leviatuga] && my_location().environment != "underwater")
             continue;
         if (my_mp() < mp_cost(sk) + killReserveMP())
             continue;
         buffer cast = use_skill(sk);
+        if (contains_text(get_property("_lastCombatActions"), action))
+            recordScaleCast(sk);
     }
 }
 
@@ -119,7 +122,9 @@ string colosseumSpellAction(boolean boss, boolean neutral, int bustLeft, boolean
 void free_kill(string ptext, boolean drop) {
     if (free_monster(last_monster()))
         return;
-    harpoonScales();
+    // At the Corral let the free kill go first. cleanUp() harvests scales if the cow survives.
+    if (my_location() != $location[The Coral Corral] || last_monster() != $monster[sea cow])
+        harpoonScales();
     if (guideRoute() && current_round() < 1)
         return;
     if (highShiny()){
@@ -783,7 +788,8 @@ void guideCorralFight(string page_text) {
     // The parasol is kept for the seahorse and the tumbleweeds, so the rest are killed.
     if (mob == $monster[sea cow] && !doneWithSeaCow())
         free_kill(page_text, true);
-    cleanUp();
+    if (current_round() > 0)
+        cleanUp();
 }
 
 // KoL leaves the screech out of the skill dropdown while it recharges.

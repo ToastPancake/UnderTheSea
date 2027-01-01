@@ -604,7 +604,8 @@ string DropsItems;
         if (get_property("mpAutoRecoveryTarget") == mpTargetSet)
             setMPRecovery();
         clearGoals();
-        scimitarAway();
+        if (scimitarRetired())
+            scimitarAway();
         string before = advMark(loc);
         int meat = my_meat();
         adv1(loc);
@@ -2669,7 +2670,10 @@ string DropsItems;
             passes += 1;
             guideCowboyGear();
             use_familiar("itdrop");
-            string gear = guideWeapon(corral, false) + bathysphere($item[none]);
+            string weapon = guideWeapon(corral, false);
+            if (tame && weapon == $item[cozy scimitar] + ",")
+                weapon = guideClub() == $item[none] ? "" : guideClub() + ",";
+            string gear = weapon + bathysphere($item[none]);
             if (!doneWithSeaCow()) {
                 corralItemBuffs();
             } else if (corralLassoPhase() || to_int(get_property("lassoTrainingCount")) < 20) {
