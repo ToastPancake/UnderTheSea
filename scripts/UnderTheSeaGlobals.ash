@@ -5120,7 +5120,7 @@ guidePull [int] guidePulls = {
     new guidePull($items[Deep Dish of Legend, Calzone of Legend, Pizza of Legend], true,
         "Optional, ~20 adventures and 100 turns of +300% mainstat. Untradeable; cook it before ascending."),
     new guidePull($items[Mer-kin hallpass], true, "Skips most of the scholar route."),
-    new guidePull($items[hardened slime belt, six-rainbow shield], true, "Elemental resistance."),
+    new guidePull($items[hardened slime belt, Dallas Dynasty Falcon Crest shield], true, "Elemental resistance."),
     new guidePull($items[Pocket Square of Loathing], true, "Elemental resistance, worth 10+ turns in the pearl zones."),
     new guidePull($items[1\,970 carat gold], true, "Meat."),
     new guidePull($items[bottle of Lambada Lambic], true, "Item drop for the Coral Corral, and ~19 adventures."),
@@ -5130,7 +5130,7 @@ guidePull [int] guidePulls = {
     new guidePull($items[waffle], true, "Finds the seahorse sooner."),
     new guidePull($items[stench jelly, Clara's bell, handheld Allied radio], true, "A noncombat forcer."),
     new guidePull($items[aquamariner's necklace, lucky rabbitfish fin], true, "MP regen, cheaper than restores."),
-    new guidePull($items[hardened slime belt, six-rainbow shield], true, "The other one too, worn together for +3 more resistance.", true),
+    new guidePull($items[hardened slime belt, Dallas Dynasty Falcon Crest shield], true, "The other one too, worn together for +8 total resistance.", true),
 };
 
 string skillNames(boolean [skill] list) {
