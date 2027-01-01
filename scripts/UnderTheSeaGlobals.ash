@@ -3468,8 +3468,8 @@ skill combatBan() {
 
 // ─── LOW IOTM BANISHES AND FISH SCALES ────────────────────────────────────────
 
-// Pristine scales the crappy outfit pieces and the scale-mail underwear not yet made will take.
-int pristineScalesWanted() {
+// Scholar and gladiator upgrades also satisfy the mandatory outfit.
+int outfitPristineCost() {
     int want;
     if (available_amount($item[crappy Mer-kin mask]) + available_amount($item[Mer-kin gladiator mask])
         + available_amount($item[Mer-kin scholar mask]) == 0)
@@ -3477,9 +3477,11 @@ int pristineScalesWanted() {
     if (available_amount($item[crappy Mer-kin tailpiece]) + available_amount($item[Mer-kin gladiator tailpiece])
         + available_amount($item[Mer-kin scholar tailpiece]) == 0)
         want += 3;
-    if (available_amount($item[scale-mail underwear]) == 0)
-        want += 1;
     return want;
+}
+
+int pristineScalesWanted() {
+    return outfitPristineCost() + (available_amount($item[scale-mail underwear]) == 0 ? 1 : 0);
 }
 
 int pristineScalesNeeded() {
@@ -3492,9 +3494,13 @@ int dullScalesNeeded() {
     return max(0, 25 - available_amount($item[dull fish scale]));
 }
 
-// Dull scales the Madness Reef Economist may take: all but the 25 the scale-mail underwear still needs.
+// Spend the underwear reserve only while the outfit still needs more rough scales.
 int dullScalesSpare() {
-    return item_amount($item[dull fish scale]) - (available_amount($item[scale-mail underwear]) > 0 ? 0 : 25);
+    int missing = max(0, outfitPristineCost() - available_amount($item[pristine fish scale]));
+    int dull = item_amount($item[dull fish scale]);
+    if (item_amount($item[rough fish scale]) < 10 * missing || available_amount($item[scale-mail underwear]) > 0)
+        return dull;
+    return max(0, dull - 25);
 }
 
 // True while the Economist has a trade: 10 rough for a pristine, or 10 spare dull for a rough.

@@ -33,13 +33,13 @@ boolean pickChoice(string keyword) {
 }
 
 // The Economist of Scales trades 10 rough scales for a pristine one and 10 dull for a rough one.
-// Trades up to the pristine scales Grandma still takes, keeps 25 dull for the scale-mail underwear, then leaves.
+// The outfit has priority. At most seven pristine scales take 70 dull-to-rough trades and seven rough-to-pristine trades.
 void economistTrade() {
     item dull = $item[dull fish scale];
     item rough = $item[rough fish scale];
     item pristine = $item[pristine fish scale];
     int trades;
-    while (pristineScalesNeeded() > 0 && trades < 30) {
+    while (pristineScalesNeeded() > 0 && trades < 77) {
         string option;
         item gain;
         if (item_amount(rough) >= 10) {
