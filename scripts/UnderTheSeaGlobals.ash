@@ -3597,6 +3597,30 @@ boolean scimitarWornOut(int uses, int scalesLeft) {
     return scalesLeft == 0 || uses >= 45;
 }
 
+// Report the maximum after trading, including pristine scales already held.
+void reportScaleStatus() {
+    int dull = item_amount($item[dull fish scale]);
+    int rough = item_amount($item[rough fish scale]);
+    int pristine = available_amount($item[pristine fish scale]);
+    int cost = outfitPristineCost();
+    int totalRough = rough + floor(dull / 10.0);
+    int possible = pristine + floor(totalRough / 10.0);
+    int missing = max(0, 10 * (cost - pristine) - totalRough);
+    print("Fish scales held — " + pristine + " pristine, " + rough + " rough, " + dull + " dull. Up to "
+        + possible + " pristine after trades.", "blue");
+    if (cost > 0)
+        print("Remaining outfit pieces — " + min(cost, possible) + "/" + cost + " pristine obtainable. "
+            + (missing > 0 ? "Need " + missing + " more rough scales or equivalent."
+                : pristine < cost ? "Trade at the Economist in Madness Reef." : "Enough pristine scales held."),
+            missing > 0 ? "red" : "blue");
+    if (available_amount($item[scale-mail underwear]) == 0) {
+        boolean enough = dull >= 25 && rough + floor((dull - 25) / 10.0) >= 10 * pristineScalesNeeded();
+        print("Optional scale-mail underwear — " + (enough ? "enough scales after trades." : "insufficient scales after outfit."), "gray");
+    }
+    if (available_amount($item[cozy scimitar]) > 0)
+        print("Cozy scimitar combats — " + get_property("cozyCounter6332") + "/45 recommended.", "blue");
+}
+
 // Guide route: true once the cozy scimitar is set aside. mafia's cozyCounter6332 counts its combats this ascension.
 boolean scimitarRetired() {
     if (!guideRoute() || available_amount($item[cozy scimitar]) == 0)
@@ -5242,6 +5266,23 @@ int printGuidePulls(boolean flexible, boolean runStart) {
         string names = itemNames(items) + (!runStart && (items contains $item[Deep Dish of Legend]) ? " for a Seal Clubber" : "");
         string line = guidePullLine(names, gp.why, runStart, pulled, onHand, inStorage, onDemand,
             lowIOTMBreakfastDone(), buyable);
+        if (flexible && buyable && !pulled && !onHand && !inStorage && !onDemand
+            && !(items contains $item[aquamariner's necklace])) {
+            int limit = to_int(get_property("autoBuyPriceLimit"));
+            int cheapest;
+            foreach candidate in items {
+                if (!is_tradeable(candidate))
+                    continue;
+                int price = mall_price(candidate);
+                if (price > 0 && (cheapest == 0 || price < cheapest))
+                    cheapest = price;
+            }
+            if (cheapest > limit) {
+                print("⚠ " + names + " — mall price " + cheapest + " Meat exceeds autoBuyPriceLimit "
+                    + limit + ". Skipped at this price unless stocked in Hagnk's.", "orange");
+                continue;
+            }
+        }
         print(line, line.starts_with("✗") ? "red" : line.starts_with("○") ? "gray" : "blue");
     }
     return wanted;
@@ -5299,23 +5340,40 @@ string lowIOTMChecklist(boolean runStart) {
         $item[map to the Skate Park]: "mapToTheSkateParkPurchased"
     };
     string unbought;
-    foreach it, prop in seaMaps
+    foreach it, prop in seaMaps {
+        if (it == $item[map to Anemone Mine] && get_property(prop) != "true"
+            && (!runStart || my_primestat() == $stat[muscle])) {
+            print(runStart ? "✓ Anemone Mine access comes with your Muscle class."
+                : "○ Anemone Mine is free for Muscle classes. Other classes need the map (50 sand dollars).", "blue");
+            continue;
+        }
         if (get_property(prop) != "true")
             unbought += (unbought == "" ? "" : ", ") + it + " ("
                 + sell_price($coinmaster[Big Brother], it) + " sand dollars)";
+    }
     if (unbought == "")
-        print("✓ Sea maps: all bought from Big Brother", "blue");
+        print("✓ Sea maps ready for the " + (runStart ? "current" : "recommended Seal Clubber") + " route.", "blue");
     else
         print("✗ Sea maps not bought from Big Brother: " + unbought + ". Buy them before ascending.", "red");
 
-    // Untradeable, so only Hagnk's can supply it. Pulled today or past day one,
-    // a missing scimitar has broken after its fights.
+    print("Fish scale preparation");
     if (have_item($item[cozy scimitar]))
         print("✓ cozy scimitar", "blue");
     else if (runStart && (pulledToday($item[cozy scimitar]) || my_daycount() > 1))
         print("✗ cozy scimitar: not held; other fish scale sources are used.", "red");
     else
         print("✗ cozy scimitar: not mall-buyable; make it from a scimitar cozy and a fish scimitar before ascending.", "red");
+
+    int scaleSkills;
+    foreach sk in $skills[Harpoon!, Summon Leviatuga] {
+        if (have_skill(sk))
+            scaleSkills += 1;
+        print((have_skill(sk) ? "✓ " : "✗ ") + sk, have_skill(sk) ? "blue" : "gray");
+    }
+    if (scaleSkills == 0)
+        print("✗ Neither scale skill is available. The scimitar route needs another source of scales.", "red");
+    else if (scaleSkills == 1)
+        print("⚠ Only one scale skill available. The scimitar may retire before you have enough scales.", "orange");
 
     if (runStart)
         guideHousingCheck();
@@ -5503,8 +5561,12 @@ item guidePullChoice(guidePull gp) {
             best = price;
         }
     }
-    if (pick == $item[none])
-        print("Low IOTM pulls: " + itemNames(gp.any) + " is not in Hagnk's or the mall.", "red");
+    if (pick == $item[none]) {
+        if (gp.both)
+            print("○ Optional additional resistance gear unavailable — " + itemNames(open) + ".", "gray");
+        else
+            print("Low IOTM pulls: " + itemNames(open) + " is not in Hagnk's or the mall.", "red");
+    }
     return pick;
 }
 

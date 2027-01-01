@@ -2739,12 +2739,14 @@ string DropsItems;
                     + " Neither the fins nor the ore could be pulled. ";
             }
         }
-        if (!maskOwned || !tailOwned)
+        if (!maskOwned || !tailOwned) {
+            reportScaleStatus();
             abort("Grandma's crappy Mer-kin outfit is short: " + (maskOwned ? "" : "the mask needs the "
                 + $item[aerated diving helmet] + " (" + available_amount($item[aerated diving helmet]) + ") and 3 "
                 + pristine + ". ") + (tailOwned ? "" : "The tailpiece needs the sea chaps ("
                 + available_amount($item[sea chaps]) + "), the teflon swim fins (" + available_amount($item[teflon swim fins])
                 + ") and 3 " + pristine + ". " + teflonWhy) + "Held: " + item_amount(pristine) + " " + pristine + ".");
+        }
     }
 
     void shadowTeflon(){
@@ -4906,11 +4908,10 @@ string DropsItems;
         if (to_int(get_property("lassoTrainingCount")) < 20)
             print("Lasso training is at " + get_property("lassoTrainingCount") + "/20 after pearl zones stage 1, "
                 + "so the Coral Corral finishes it: " + corralKit() + ".", "red");
-        if (pristineScalesNeeded() > 0)
-            print("Still " + pristineScalesNeeded() + " pristine fish scales short after pearl zones stage 1"
-                + (economistCanTrade() ? ", " + scaleTurns + " " + reef + " turns without the Economist" : "") + ": "
-                + item_amount($item[rough fish scale]) + " rough and " + item_amount($item[dull fish scale])
-                + " dull fish scales held.", "red");
+        if (pristineScalesNeeded() > 0) {
+            print("Pearl stage 1 finished. Dedicated Economist turns in " + reef + " — " + scaleTurns + ".", "blue");
+            reportScaleStatus();
+        }
     }
 
     // Both post-run preps start by emptying Hagnk's -- the run is over, so
