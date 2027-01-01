@@ -1734,6 +1734,14 @@ void main(int round, monster mob, string page_text) {
             break;
 
         case $location[Mer-kin Temple (Center Door)]:
+            if (guideRoute() && have_equipped($item[legendary seal-clubbing club])) {
+                skill curse = $skill[Curse of Weaksauce];
+                if (have_skill(curse) && my_mp() >= mp_cost(curse)
+                    && !contains_text(get_property("_lastCombatActions"), "sk" + to_int(curse) + ";"))
+                    use_skill(curse);
+                attackCleanUp();
+                break;
+            }
             // Raise Backup Dancer is a Pastamancer skill; it is only a damage boost
             // here, so skip it rather than erroring out on accounts without it.
             // The guide route casts them only with MP left for the spell kill.

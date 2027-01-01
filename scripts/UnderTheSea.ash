@@ -4428,24 +4428,26 @@ string DropsItems;
                         abort("The center door needs 5 unblemished pearls and you hold "
                             + item_amount($item[unblemished pearl]) + ". Finish the pearl zones, then rerun.");
                 }
+                item legendaryClub = $item[legendary seal-clubbing club];
+                boolean useClub = guideRoute() && available_amount(legendaryClub) > 0 && can_equip(legendaryClub);
                 boolean guideMelee;
                 if (guideRoute()) {
                     if (!guideNullAfternoon(1))
                         abort("Null Afternoon has run out and no null-day exploit is left for the Nautical Seaceress: Attack 2000, "
                             + "Defense 2500, 4000 HP. Get a null-day exploit, one pull a day, then rerun.");
-                    // The spells go first while MP lasts. Without one the kill is melee.
-                    guideMelee = !have_skill($skill[Saucegeyser]) && !have_skill($skill[Saucestorm]);
+                    // Prefer the legendary club on any class, even with the sauce spells.
+                    guideMelee = useClub || (!have_skill($skill[Saucegeyser]) && !have_skill($skill[Saucestorm]));
                 }
                 if (guideMelee) {
-                    string attackStat = my_buffedstat($stat[moxie]) > my_buffedstat($stat[muscle]) ? "mox" : "mus";
-                    tempEquipment(attackStat + ", weapon damage, weapon damage percent, sea", "Mer-kin gladiator mask,Mer-kin gladiator tailpiece,"
+                    string attackStat = !useClub && my_buffedstat($stat[moxie]) > my_buffedstat($stat[muscle]) ? "mox" : "mus";
+                    tempEquipment(attackStat + ", weapon damage, weapon damage percent, sea" + (useClub ? ", effective" : ""),
+                        "Mer-kin gladiator mask,Mer-kin gladiator tailpiece," + (useClub ? legendaryClub + "," : "")
                         + bathysphere($item[toy cupid bow]));
                     // Null Afternoon zeroes her Defense, so every swing lands.
                     int hits = meleeHitsNeeded(4000, false);
                     if (hits > 27)
-                        abort("The Nautical Seaceress looks like about " + hits + " standard attacks at these stats, more than a fight lasts, and there is no "
-                            + "Saucegeyser or Saucestorm. Raise " + (attackStat == "mox" ? "Moxie" : "Muscle")
-                            + " or weapon damage and weapon damage percent, or learn Saucestorm, then rerun.");
+                        abort("The Nautical Seaceress looks like about " + hits + " standard attacks at these stats. Raise "
+                            + (attackStat == "mox" ? "Moxie" : "Muscle") + " or weapon damage and retry.");
                 } else if (to_int(get_property("_batWingsFreeFights")) < 5) {
                     tempEquipment("spell damage percent, mys,sea", "Mer-kin gladiator mask,Mer-kin gladiator tailpiece," + if_equip($item[bat wings])
                         + if_equip($item[Congressional Medal of Insanity]) + bathysphere($item[toy cupid bow]));
