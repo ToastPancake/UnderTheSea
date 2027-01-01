@@ -41,12 +41,19 @@ void throwPair(item a, item b) {
         throw_item(b);
 }
 
+// Reserve two expected hits for finishing the fight. Check again after each optional action.
+boolean safeSetupRound() {
+    return !guideRoute() || (current_round() > 0 && my_hp() > 2 * expected_damage());
+}
+
 // Harpoon! and Summon Leviatuga shake scales off the cozy scimitar, once each per fight.
 void harpoonScales() {
     if (!guideRoute() || current_round() < 1 || !have_equipped($item[cozy scimitar])
         || !scaleFight(my_location(), last_monster()) || scalesNeeded() == 0)
         return;
     foreach sk in $skills[Harpoon!, Summon Leviatuga] {
+        if (!safeSetupRound())
+            return;
         string action = "sk" + to_int(sk) + ";";
         if (current_round() < 1 || scalesNeeded() == 0 || !have_skill(sk)
             || contains_text(get_property("_lastCombatActions"), action))
@@ -377,6 +384,38 @@ boolean meleeHitCapped() {
     return kind != $stat[mysticality] && meleeHitRate(my_buffedstat(kind), monster_defense()) >= 21.0 / 22.0 - 0.0001;
 }
 
+// A training fight keeps its own HP and escape policy, including calls to cleanUp().
+boolean trainingCombat = false;
+
+// Only try one drop-preserving skill here. free_kill() also tries items, setup and runs.
+skill emergencyKillSkill() {
+    monster mob = last_monster();
+    if (free_monster(mob) || instakillImmune(mob)
+        || (get_property("_curveballMonster") == mob && to_int(get_property("_curveballFightsLeft")) > 0))
+        return $skill[none];
+    string menu = fightSkillMenu(to_string(visit_url("fight.php")));
+    skill [string] kills = {
+        "bullets": $skill[BCZ: Sweat Bullets], "xray": $skill[Chest X-Ray],
+        "punch": $skill[Shattering Punch], "mobhit": $skill[Gingerbread Mob Hit]
+    };
+    foreach i, id in freeSrcOrder {
+        if (!(kills contains id) || !freeSrcReadyIn(id, menu) || freeSrcHeld(id, my_location(), mob))
+            continue;
+        if (id == "punch" && punchReserved(true, my_location() == $location[The Coral Corral] && mob == $monster[sea cow],
+            get_property("seahorseName") != "", doneWithSeaCow()))
+            continue;
+        skill sk = kills[id];
+        if (my_mp() >= mp_cost(sk) && !contains_text(get_property("_lastCombatActions"), "sk" + to_int(sk) + ";"))
+            return sk;
+    }
+    return $skill[none];
+}
+
+// A finishing blow takes no return hit. Re-evaluate after every round, including a miss.
+boolean unsafeFinisher(int turns, int hp, int incoming) {
+    return turns > 1 && (turns >= 99 || (turns - 1) * incoming >= hp);
+}
+
 // Guide route finisher: each round the cheapest kill in three rounds that survives the hits, healing included, else
 // the quickest paid one. Melee stops after two swings do no damage; no plan runs past round 25. False hands back.
 boolean guideKill() {
@@ -392,12 +431,41 @@ boolean guideKill() {
     int stuck;
     int misses;
     int shown = -1;
+    boolean guard = !trainingCombat && !last_monster().boss && last_monster() != $monster[magic dragonfish];
+    boolean triedCurse;
+    boolean triedFreeKill;
     while (current_round() > 0 && actions < 30) {
+        int incoming = expected_damage();
         int [int] rounds = plannableRounds(guideKillRounds(), misses >= 2, current_round(), 25);
         int pick = last_monster() == $monster[magic dragonfish] ? dragonfishKill(rounds, cost, my_mp(), meleeHitCapped())
-            : cheapestKill(rounds, cost, my_mp(), my_hp(), expected_damage(), 3, cocoon, walrus);
+            : cheapestKill(rounds, cost, my_mp(), my_hp(), incoming, 3, cocoon, walrus);
         if (pick < 0)
             pick = fastestKill(rounds, cost, my_mp());
+        if (guard && unsafeFinisher(pick < 0 ? 99 : rounds[pick], my_hp(), incoming)) {
+            skill curse = $skill[Curse of Weaksauce];
+            if (!triedCurse && safeSetupRound() && have_skill(curse) && my_mp() >= mp_cost(curse)
+                && !contains_text(get_property("_lastCombatActions"), "sk" + to_int(curse) + ";")) {
+                triedCurse = true;
+                print("UTS: unsafe finisher against " + last_monster() + ". Trying " + curse + ".", "blue");
+                buffer cursed = use_skill(curse);
+                continue;
+            }
+            if (!triedFreeKill) {
+                triedFreeKill = true;
+                skill emergency = emergencyKillSkill();
+                if (current_round() < 1)
+                    return true;
+                if (emergency != $skill[none]) {
+                    print("UTS: attempting emergency " + emergency + ".", "blue");
+                    buffer result = use_skill(emergency);
+                    continue;
+                }
+            }
+            abort("Unsafe fight against " + last_monster() + " at " + my_hp() + " HP, " + my_mp()
+                + " MP, estimated incoming damage " + incoming + " per hit. "
+                + (pick < 0 ? "No viable finisher." : names[pick] + " needs about " + rounds[pick] + " rounds.")
+                + " Finish manually and rerun UnderTheSea.");
+        }
         if (pick < 0)
             return false;
         if (pick != shown) {
@@ -420,6 +488,8 @@ boolean guideKill() {
         if (stuck >= 3)
             abort("The finisher against " + last_monster() + " isn't moving the fight on. Finish it by hand, then rerun.");
     }
+    if (guard && current_round() > 0)
+        abort("Combat action limit reached against " + last_monster() + ". Finish manually and rerun UnderTheSea.");
     return current_round() == 0;
 }
 
@@ -471,6 +541,7 @@ boolean gladiatorTrainingFight(string page_text) {
         return false;
     if (last_monster().boss || last_monster() == $monster[school of many])
         return false;
+    trainingCombat = true;
     int casts;
     while (current_round() > 0 && my_fury() > 0 && casts < 6 && my_hp() > my_maxhp() / 3
         && skillOffered(page_text, $skill[Furious Wallop])) {
@@ -687,6 +758,8 @@ item unknownBang(item skip) {
 void throwUnknownBangs() {
     int throws;
     while (current_round() > 0 && throws < 9 && unknownBang($item[none]) != $item[none]) {
+        if (!safeSetupRound())
+            break;
         item a = unknownBang($item[none]);
         item b = unknownBang(a);
         if (b != $item[none] && have_skill($skill[Ambidextrous Funkslinging])) {
@@ -813,6 +886,7 @@ string noteScreechReady(string page_text) {
 // ─── MAIN CCS ─────────────────────────────────────────────────────────────────
 
 void main(int round, monster mob, string page_text) {
+    trainingCombat = false;
     // The postloop re-aims the Patriotic Screech onto a harmless phylum.
     // Cast it here rather than through a combat filter: use_skill hands back
     // the action's own response, so the caller reads a result instead of
@@ -1011,7 +1085,8 @@ void main(int round, monster mob, string page_text) {
                     && !contains_text(get_property("trackedMonsters"), "Neptune flytrap")) {
                     foreach sk in $skills[transcendent olfaction,
                         Gallapagosian Mating Call, MCHUGELARGE SLASH]
-                        use_if_have_skill(page_text, sk);
+                        if (safeSetupRound())
+                            use_if_have_skill(page_text, sk);
                 }
                 free_kill(page_text, true);
                 cleanUp();
@@ -1101,7 +1176,8 @@ void main(int round, monster mob, string page_text) {
                 && $location[The coral corral].turns_spent == 0 && my_familiar() != $familiar[sword of s words]) {
                 foreach sk in $skills[transcendent olfaction,
                     Gallapagosian Mating Call, MCHUGELARGE SLASH]
-                    use_if_have_skill(page_text, sk);
+                    if (safeSetupRound())
+                        use_if_have_skill(page_text, sk);
             }
             if (free_monster(last_monster())) {
                 use_if_have_skill(page_text, $skill[BCZ: Refracted Gaze]);
@@ -1801,7 +1877,8 @@ void main(int round, monster mob, string page_text) {
             if (!contains_text(to_lower_case(get_property("trackedMonsters")),
                 "black crayon golem:mchugelarge slash")) {
                 foreach sk in $skills[Gallapagosian Mating Call, MCHUGELARGE SLASH]
-                    use_if_have_skill(page_text, sk);
+                    if (safeSetupRound())
+                        use_if_have_skill(page_text, sk);
                 if (skillOffered(page_text, $skill[Club 'Em Into Next Week]))
                     use_skill($skill[Club 'Em Into Next Week]);
             }
